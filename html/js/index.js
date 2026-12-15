@@ -20,27 +20,42 @@ async function handleSubmit(event) {
             body: formData
         });
 
-        const { task_id } = await response.json();
+        if (!response.ok) throw new Error(`submit failed: ${response.status}`);
+        const { job_id } = await response.json();
 
-        const socket = new WebSocket(`ws://localhost:5566/api-async/ws/${task_id}`);
+        const socket = new WebSocket(`ws://0.0.0.0:5566/api-async/jobs/ws/${job_id}`);
         socket.onmessage = function(event) {
-            //console.log("job fin:", event.data); 
-            showResult(event.data)
+            const job = JSON.parse(event.data);
+            console.log("job fin:", job);
+            if (job.status === "done") {
+                showResult(job.result.uid);
+            } else {
+                showMessage(job.error || job.status, "error");
+            }
             socket.close();
-            document.body.removeChild(loader);
-            document.body.removeChild(overlay);
+            hideOverlay(loader, overlay);
+        };
+        socket.onerror = function() {
+            showMessage("connection error", "error");
+            hideOverlay(loader, overlay);
         };
 
     } catch (error) {
-        showMessage(error, "error"); 
-    } 
+        showMessage(error, "error");
+        hideOverlay(loader, overlay);
+    }
 
 }
 
 
+function hideOverlay(loader, overlay) {
+    loader.remove();
+    overlay.remove();
+}
+
 function showResult(data) {
     const messageDiv = document.getElementById('responseResult');
-    messageDiv.innerHTML= data;
+    messageDiv.textContent = data;
     messageDiv.style.display = 'flex';
 }
 
